@@ -6,10 +6,17 @@ import { activationRouter } from './server/src/routes/activation.js';
 import { adminRouter } from './server/src/routes/admin.js';
 import { portalRouter } from './server/src/routes/portal.js';
 import { healthRouter } from './server/src/routes/health.js';
+import { db } from './server/src/db/store.js';
 
 async function startServer() {
   const app = express();
-  const PORT = 3000;
+  // Hosts like Render/Railway/Fly assign a port via the PORT env var — fall
+  // back to 3000 for local dev where nothing sets it.
+  const PORT = parseInt(process.env.PORT || '3000', 10);
+
+  // Connect to Postgres (if DATABASE_URL is set) and load/seed data before
+  // accepting any traffic.
+  await db.init();
 
   // Global Middlewares
   app.use(cors());
