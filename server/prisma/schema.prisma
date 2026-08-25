@@ -1,0 +1,109 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum LicenseType {
+  TRIAL
+  MONTHLY
+  ANNUAL
+  PERPETUAL
+  STUDIO
+  ENTERPRISE
+}
+
+enum LicenseStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+  REVOKED
+  SUSPENDED
+}
+
+enum EventType {
+  LICENSE_CREATED
+  ACTIVATION_SUCCESS
+  ACTIVATION_FAILED
+  VALIDATION_SUCCESS
+  VALIDATION_FAILED
+  DEACTIVATED
+  LICENSE_REVOKED
+  LICENSE_SUSPENDED
+  DEVICE_RESET
+}
+
+model License {
+  id                String         @id @default(uuid())
+  licenseKeyHash   String         @unique @map("license_key_hash")
+  licenseKeyLast4  String         @map("license_key_last4")
+  product           String         @default("SSPATCH_PRO")
+  licenseType       LicenseType    @default(ANNUAL) @map("license_type")
+  status            LicenseStatus  @default(ACTIVE)
+  customerName      String         @map("customer_name")
+  customerEmail     String         @map("customer_email")
+  maxActivations    Int            @default(2) @map("max_activations")
+  activationCount   Int            @default(0) @map("activation_count")
+  startsAt          DateTime       @default(now()) @map("starts_at")
+  expiresAt         DateTime?      @map("expires_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+  revokedAt         DateTime?      @map("revoked_at")
+  notes             String?
+
+  activations       Activation[]
+  events            LicenseEvent[]
+
+  @@map("licenses")
+}
+
+model Activation {
+  id               String    @id @default(uuid())
+  licenseId        String    @map("license_id")
+  deviceId         String    @map("device_id")
+  deviceName       String?   @map("device_name")
+  grandmaVersion   String?   @map("grandma_version")
+  pluginVersion    String?   @map("plugin_version")
+  activatedAt      DateTime  @default(now()) @map("activated_at")
+  lastSeenAt       DateTime  @default(now()) @map("last_seen_at")
+  deactivatedAt    DateTime? @map("deactivated_at")
+  status           String    @default("ACTIVE")
+  ipAddress        String?   @map("ip_address")
+  metadata         Json?
+
+  license          License   @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  events           LicenseEvent[]
+
+  @@unique([licenseId, deviceId])
+  @@map("activations")
+}
+
+model LicenseEvent {
+  id           String      @id @default(uuid())
+  licenseId    String?     @map("license_id")
+  activationId String?     @map("activation_id")
+  event        EventType
+  timestamp    DateTime    @default(now())
+  ip           String?
+  metadata     Json?
+
+  license      License?    @relation(fields: [licenseId], references: [id], onDelete: Cascade)
+  activation   Activation? @relation(fields: [activationId], references: [id], onDelete: SetNull)
+
+  @@map("license_events")
+}
+
+model AdminUser {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  name         String
+  role         String    @default("ADMIN")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  @@map("admin_users")
+}
