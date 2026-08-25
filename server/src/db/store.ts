@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { prisma } from './prisma.js';
+import type { Prisma } from '@prisma/client';
 
 export type LicenseType = 'TRIAL' | 'MONTHLY' | 'ANNUAL' | 'PERPETUAL' | 'STUDIO' | 'ENTERPRISE';
 export type LicenseStatus = 'ACTIVE' | 'INACTIVE' | 'EXPIRED' | 'REVOKED' | 'SUSPENDED';
@@ -79,8 +81,222 @@ class DatabaseStore {
   public events: LicenseEventRecord[] = [];
   public adminUsers: Map<string, AdminUserRecord> = new Map();
 
+  // True when DATABASE_URL is set and the initial Postgres connection check
+  // in init() succeeded. When false, the store behaves exactly as the
+  // original in-memory-only implementation did.
+  public dbEnabled = !!process.env.DATABASE_URL;
+
   constructor() {
+    // Always seed the in-memory Maps synchronously so the app works
+    // immediately even before init() resolves (or if there's no DB at all).
     this.seedInitialData();
+  }
+
+  /**
+   * Call once at server startup (before accepting traffic). If DATABASE_URL
+   * is configured, this either loads existing rows from Postgres into the
+   * in-memory Maps (replacing the seed data), or — on a brand new empty
+   * database — persists the in-memory seed data to Postgres so there's a
+   * starting point. All reads/writes continue to go through the fast
+   * synchronous Map-based API below; this just keeps Postgres as the
+   * durable copy.
+   */
+  async init(): Promise<void> {
+    if (!this.dbEnabled) {
+      console.log('[DB] No DATABASE_URL set — running with in-memory storage only (data resets on restart).');
+      return;
+    }
+    try {
+      const licenseCount = await prisma.license.count();
+      if (licenseCount === 0) {
+        console.log('[DB] Connected to Postgres (empty database) — seeding initial data...');
+        await this.persistAll();
+      } else {
+        console.log('[DB] Connected to Postgres — loading existing data...');
+        await this.loadAll();
+      }
+      console.log('[DB] Ready. Data will now persist across restarts.');
+    } catch (err) {
+      console.error('[DB] Could not connect to Postgres — falling back to in-memory storage for this run:', err);
+      this.dbEnabled = false;
+    }
+  }
+
+  private async persistAll(): Promise<void> {
+    for (const admin of this.adminUsers.values()) {
+      await prisma.adminUser.upsert({
+        where: { id: admin.id },
+        create: this.adminToRow(admin),
+        update: this.adminToRow(admin),
+      });
+    }
+    for (const lic of this.licenses.values()) {
+      await prisma.license.upsert({
+        where: { id: lic.id },
+        create: this.licenseToRow(lic),
+        update: this.licenseToRow(lic),
+      });
+    }
+    for (const act of this.activations.values()) {
+      await prisma.activation.upsert({
+        where: { id: act.id },
+        create: this.activationToRow(act),
+        update: this.activationToRow(act),
+      });
+    }
+    for (const evt of this.events) {
+      await prisma.licenseEvent.upsert({
+        where: { id: evt.id },
+        create: this.eventToRow(evt),
+        update: this.eventToRow(evt),
+      });
+    }
+  }
+
+  private async loadAll(): Promise<void> {
+    const [licenses, activations, events, admins] = await Promise.all([
+      prisma.license.findMany(),
+      prisma.activation.findMany(),
+      prisma.licenseEvent.findMany({ orderBy: { timestamp: 'desc' } }),
+      prisma.adminUser.findMany(),
+    ]);
+
+    this.licenses.clear();
+    for (const row of licenses) this.licenses.set(row.id, this.rowToLicense(row));
+
+    this.activations.clear();
+    for (const row of activations) this.activations.set(row.id, this.rowToActivation(row));
+
+    this.events.length = 0;
+    for (const row of events) this.events.push(this.rowToEvent(row));
+
+    this.adminUsers.clear();
+    for (const row of admins) this.adminUsers.set(row.id, this.rowToAdmin(row));
+  }
+
+  // --- Row <-> Record converters ---------------------------------------
+
+  private licenseToRow(lic: LicenseRecord): Prisma.LicenseUncheckedCreateInput {
+    return {
+      id: lic.id,
+      licenseKeyHash: lic.licenseKeyHash,
+      licenseKeyLast4: lic.licenseKeyLast4,
+      product: lic.product,
+      licenseType: lic.licenseType,
+      status: lic.status,
+      customerName: lic.customerName,
+      customerEmail: lic.customerEmail,
+      maxActivations: lic.maxActivations,
+      activationCount: lic.activationCount,
+      startsAt: new Date(lic.startsAt),
+      expiresAt: lic.expiresAt ? new Date(lic.expiresAt) : null,
+      createdAt: new Date(lic.createdAt),
+      updatedAt: new Date(lic.updatedAt),
+      revokedAt: lic.revokedAt ? new Date(lic.revokedAt) : null,
+      notes: lic.notes,
+    };
+  }
+
+  private rowToLicense(row: any): LicenseRecord {
+    return {
+      id: row.id,
+      licenseKeyHash: row.licenseKeyHash,
+      licenseKeyLast4: row.licenseKeyLast4,
+      product: row.product,
+      licenseType: row.licenseType,
+      status: row.status,
+      customerName: row.customerName,
+      customerEmail: row.customerEmail,
+      maxActivations: row.maxActivations,
+      activationCount: row.activationCount,
+      startsAt: row.startsAt.toISOString(),
+      expiresAt: row.expiresAt ? row.expiresAt.toISOString() : null,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+      revokedAt: row.revokedAt ? row.revokedAt.toISOString() : null,
+      notes: row.notes,
+    };
+  }
+
+  private activationToRow(act: ActivationRecord): Prisma.ActivationUncheckedCreateInput {
+    return {
+      id: act.id,
+      licenseId: act.licenseId,
+      deviceId: act.deviceId,
+      deviceName: act.deviceName,
+      grandmaVersion: act.grandmaVersion,
+      pluginVersion: act.pluginVersion,
+      activatedAt: new Date(act.activatedAt),
+      lastSeenAt: new Date(act.lastSeenAt),
+      deactivatedAt: act.deactivatedAt ? new Date(act.deactivatedAt) : null,
+      status: act.status,
+      ipAddress: act.ipAddress,
+      metadata: act.metadata ?? undefined,
+    };
+  }
+
+  private rowToActivation(row: any): ActivationRecord {
+    return {
+      id: row.id,
+      licenseId: row.licenseId,
+      deviceId: row.deviceId,
+      deviceName: row.deviceName,
+      grandmaVersion: row.grandmaVersion,
+      pluginVersion: row.pluginVersion,
+      activatedAt: row.activatedAt.toISOString(),
+      lastSeenAt: row.lastSeenAt.toISOString(),
+      deactivatedAt: row.deactivatedAt ? row.deactivatedAt.toISOString() : null,
+      status: row.status,
+      ipAddress: row.ipAddress,
+      metadata: row.metadata,
+    };
+  }
+
+  private eventToRow(evt: LicenseEventRecord): Prisma.LicenseEventUncheckedCreateInput {
+    return {
+      id: evt.id,
+      licenseId: evt.licenseId,
+      activationId: evt.activationId,
+      event: evt.event,
+      timestamp: new Date(evt.timestamp),
+      ip: evt.ip,
+      metadata: evt.metadata ?? undefined,
+    };
+  }
+
+  private rowToEvent(row: any): LicenseEventRecord {
+    return {
+      id: row.id,
+      licenseId: row.licenseId,
+      activationId: row.activationId,
+      event: row.event,
+      timestamp: row.timestamp.toISOString(),
+      ip: row.ip,
+      metadata: row.metadata,
+    };
+  }
+
+  private adminToRow(admin: AdminUserRecord): Prisma.AdminUserUncheckedCreateInput {
+    return {
+      id: admin.id,
+      email: admin.email,
+      passwordHash: admin.passwordHash,
+      name: admin.name,
+      role: admin.role,
+      createdAt: new Date(admin.createdAt),
+      updatedAt: new Date(admin.createdAt),
+    };
+  }
+
+  private rowToAdmin(row: any): AdminUserRecord {
+    return {
+      id: row.id,
+      email: row.email,
+      passwordHash: row.passwordHash,
+      name: row.name,
+      role: row.role,
+      createdAt: row.createdAt.toISOString(),
+    };
   }
 
   private seedInitialData() {
@@ -249,6 +465,15 @@ class DatabaseStore {
 
   saveLicense(license: LicenseRecord): LicenseRecord {
     this.licenses.set(license.id, license);
+    if (this.dbEnabled) {
+      prisma.license
+        .upsert({
+          where: { id: license.id },
+          create: this.licenseToRow(license),
+          update: this.licenseToRow(license),
+        })
+        .catch((err) => console.error('[DB] Failed to persist license:', err));
+    }
     return license;
   }
 
@@ -278,6 +503,15 @@ class DatabaseStore {
 
   saveActivation(activation: ActivationRecord): ActivationRecord {
     this.activations.set(activation.id, activation);
+    if (this.dbEnabled) {
+      prisma.activation
+        .upsert({
+          where: { id: activation.id },
+          create: this.activationToRow(activation),
+          update: this.activationToRow(activation),
+        })
+        .catch((err) => console.error('[DB] Failed to persist activation:', err));
+    }
     return activation;
   }
 
@@ -289,6 +523,11 @@ class DatabaseStore {
       timestamp: new Date().toISOString(),
     };
     this.events.unshift(record); // newest first
+    if (this.dbEnabled) {
+      prisma.licenseEvent
+        .create({ data: this.eventToRow(record) })
+        .catch((err) => console.error('[DB] Failed to persist event:', err));
+    }
     return record;
   }
 
