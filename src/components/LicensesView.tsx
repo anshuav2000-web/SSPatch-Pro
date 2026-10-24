@@ -69,7 +69,7 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
       case 'MONTHLY':
         return <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">MONTHLY</span>;
       case 'TRIAL':
-        return <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">TRIAL (7D)</span>;
+        return <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20">TRIAL</span>;
       case 'STUDIO':
         return <span className="text-xs font-mono font-medium px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">STUDIO (5)</span>;
       case 'ENTERPRISE':

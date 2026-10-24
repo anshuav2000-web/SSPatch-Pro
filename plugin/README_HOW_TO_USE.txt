@@ -28,7 +28,7 @@ Key Features:
 - Multi-Instance Support: Seamless handling of complex multi-cell fixtures
   (e.g., JDC1, ColorForce II, Titan Tubes, Strobe arrays).
 - Cryptographically Secure Licensing: Hardware-bound HMAC-SHA256 tokens with
-  7-day offline grace period for air-gapped venue networks.
+  full offline operation for air-gapped venue networks.
 - Two Deployment Modes: Choose between standalone all-in-one XML or modular XML+Lua.
 
 ================================================================================
@@ -85,7 +85,7 @@ Activating Your License:
 5. Once verified, a cryptographically signed token is stored on the console.
 
 Offline Operation:
-- Once activated, your grandMA3 console retains a 7-day offline grace period.
+- Once activated, your grandMA3 console operates fully offline.
 - No continuous internet connection is required during showtime or touring.
 - When connected back to a production network with internet, the token refreshes
   automatically in the background.

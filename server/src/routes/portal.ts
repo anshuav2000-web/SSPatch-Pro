@@ -124,7 +124,7 @@ portalRouter.post('/purchase', (req: Request, res: Response) => {
 
   const licenseType = plan.licenseType;
   const maxActivations = plan.maxActivations;
-  const durationDays = plan.id === 'trial' ? 7 : plan.id === 'onpc' ? 365 : null;
+  const durationDays = plan.id === 'onpc' ? 365 : null;
   const price = plan.price;
   const planName = plan.name;
 
@@ -211,7 +211,7 @@ portalRouter.post('/support-ticket', (req: Request, res: Response) => {
   } else if (text.includes('offline') || text.includes('network') || text.includes('internet') || text.includes('timeout')) {
     autoDiagnosis = 'Offline Lighting Network Operation';
     actionSuggestion =
-      'SSPatch Pro provides a 7-day offline grace period. Activate your console once while connected to a local hotspot or production router with internet. Afterwards, your console will run completely offline in the lighting rig for 7 days without needing any internet connection.';
+      'SSPatch Pro provides robust offline air-gapped console operation. Activate your console once while connected to a local hotspot or production router with internet. Afterwards, your console will run completely offline in the lighting rig without needing continuous internet connection.';
   }
 
   // Log in events

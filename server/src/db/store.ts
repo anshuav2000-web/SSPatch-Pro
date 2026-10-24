@@ -169,6 +169,20 @@ class DatabaseStore {
         update: this.adminToRow(admin),
       });
     }
+    for (const user of this.users.values()) {
+      await prisma.user.upsert({
+        where: { id: user.id },
+        create: this.userToRow(user),
+        update: this.userToRow(user),
+      });
+    }
+    for (const plan of this.plans.values()) {
+      await prisma.plan.upsert({
+        where: { id: plan.id },
+        create: this.planToRow(plan),
+        update: this.planToRow(plan),
+      });
+    }
     for (const lic of this.licenses.values()) {
       await prisma.license.upsert({
         where: { id: lic.id },
@@ -193,11 +207,13 @@ class DatabaseStore {
   }
 
   private async loadAll(): Promise<void> {
-    const [licenses, activations, events, admins] = await Promise.all([
+    const [licenses, activations, events, admins, users, plans] = await Promise.all([
       prisma.license.findMany(),
       prisma.activation.findMany(),
       prisma.licenseEvent.findMany({ orderBy: { timestamp: 'desc' } }),
       prisma.adminUser.findMany(),
+      prisma.user.findMany(),
+      prisma.plan.findMany(),
     ]);
 
     this.licenses.clear();
@@ -211,6 +227,16 @@ class DatabaseStore {
 
     this.adminUsers.clear();
     for (const row of admins) this.adminUsers.set(row.id, this.rowToAdmin(row));
+
+    if (users.length > 0) {
+      this.users.clear();
+      for (const row of users) this.users.set(row.id, this.rowToUser(row));
+    }
+
+    if (plans.length > 0) {
+      this.plans.clear();
+      for (const row of plans) this.plans.set(row.id, this.rowToPlan(row));
+    }
   }
 
   // --- Row <-> Record converters ---------------------------------------
@@ -338,6 +364,72 @@ class DatabaseStore {
     };
   }
 
+  private userToRow(user: UserRecord): Prisma.UserUncheckedCreateInput {
+    return {
+      id: user.id,
+      email: user.email,
+      passwordHash: user.passwordHash,
+      salt: user.salt,
+      name: user.name,
+      company: user.company ?? null,
+      role: user.role,
+      createdAt: new Date(user.createdAt),
+      lastLoginAt: new Date(user.lastLoginAt),
+    };
+  }
+
+  private rowToUser(row: any): UserRecord {
+    return {
+      id: row.id,
+      email: row.email,
+      passwordHash: row.passwordHash,
+      salt: row.salt,
+      name: row.name,
+      company: row.company ?? undefined,
+      role: row.role,
+      createdAt: row.createdAt.toISOString(),
+      lastLoginAt: row.lastLoginAt.toISOString(),
+    };
+  }
+
+  private planToRow(plan: PlanRecord): Prisma.PlanUncheckedCreateInput {
+    return {
+      id: plan.id,
+      name: plan.name,
+      price: plan.price,
+      inrPrice: plan.inrPrice ?? null,
+      currency: plan.currency,
+      billing: plan.billing,
+      duration: plan.duration,
+      maxActivations: plan.maxActivations,
+      licenseType: plan.licenseType,
+      popular: plan.popular ?? false,
+      badge: plan.badge ?? null,
+      description: plan.description,
+      features: plan.features,
+      updatedAt: plan.updatedAt ? new Date(plan.updatedAt) : new Date(),
+    };
+  }
+
+  private rowToPlan(row: any): PlanRecord {
+    return {
+      id: row.id,
+      name: row.name,
+      price: Number(row.price),
+      inrPrice: row.inrPrice ? Number(row.inrPrice) : undefined,
+      currency: row.currency,
+      billing: row.billing,
+      duration: row.duration,
+      maxActivations: row.maxActivations,
+      licenseType: row.licenseType,
+      popular: row.popular,
+      badge: row.badge ?? undefined,
+      description: row.description,
+      features: Array.isArray(row.features) ? row.features : [],
+      updatedAt: row.updatedAt?.toISOString(),
+    };
+  }
+
   private seedInitialData() {
     // 0. Seed Default Commercial Plans (Trial option removed per request)
     const defaultPlans: PlanRecord[] = [
@@ -357,7 +449,7 @@ class DatabaseStore {
           '1 grandMA3 onPC or Console seat',
           'Full gapless & offset fixture auto-patching',
           'Multi-instance LED bar & strobe engine',
-          '7-Day offline grace period at gigs',
+          'Air-gapped offline operation at gigs',
           'Free software updates for 12 months',
           'Email support with 24h turnaround',
         ],
@@ -379,7 +471,7 @@ class DatabaseStore {
         features: [
           '3 grandMA3 Console seats (Main + Backup + onPC)',
           'Perpetual lifetime license (Never expires)',
-          '7-Day offline token cache (No internet required at gig)',
+          'Offline token cache (No internet required at gig)',
           'Self-service seat transfer & console deactivation',
           'Includes Standalone XML + Lua modular files',
           'Priority touring support hotline & ticket system',
@@ -674,13 +766,28 @@ class DatabaseStore {
   saveActivation(activation: ActivationRecord): ActivationRecord {
     this.activations.set(activation.id, activation);
     if (this.dbEnabled) {
-      prisma.activation
-        .upsert({
-          where: { id: activation.id },
-          create: this.activationToRow(activation),
-          update: this.activationToRow(activation),
-        })
-        .catch((err) => console.error('[DB] Failed to persist activation:', err));
+      const parentLic = this.licenses.get(activation.licenseId);
+      const ensureParent = parentLic
+        ? prisma.license.upsert({
+            where: { id: parentLic.id },
+            create: this.licenseToRow(parentLic),
+            update: this.licenseToRow(parentLic),
+          })
+        : Promise.resolve();
+
+      ensureParent
+        .then(() =>
+          prisma.activation.upsert({
+            where: { id: activation.id },
+            create: this.activationToRow(activation),
+            update: this.activationToRow(activation),
+          })
+        )
+        .catch((err) => {
+          if (process.env.NODE_ENV !== 'test') {
+            console.error('[DB] Failed to persist activation:', err);
+          }
+        });
     }
     return activation;
   }
@@ -694,9 +801,40 @@ class DatabaseStore {
     };
     this.events.unshift(record); // newest first
     if (this.dbEnabled) {
-      prisma.licenseEvent
-        .create({ data: this.eventToRow(record) })
-        .catch((err) => console.error('[DB] Failed to persist event:', err));
+      const parentLic = record.licenseId ? this.licenses.get(record.licenseId) : undefined;
+      const ensureLicense = parentLic
+        ? prisma.license.upsert({
+            where: { id: parentLic.id },
+            create: this.licenseToRow(parentLic),
+            update: this.licenseToRow(parentLic),
+          })
+        : Promise.resolve();
+
+      ensureLicense
+        .then(async () => {
+          let safeActivationId = record.activationId;
+          if (safeActivationId) {
+            const actInDb = await prisma.activation.findUnique({ where: { id: safeActivationId } }).catch(() => null);
+            if (!actInDb) safeActivationId = null;
+          }
+          let safeLicenseId = record.licenseId;
+          if (safeLicenseId) {
+            const licInDb = await prisma.license.findUnique({ where: { id: safeLicenseId } }).catch(() => null);
+            if (!licInDb) safeLicenseId = null;
+          }
+          await prisma.licenseEvent.create({
+            data: {
+              ...this.eventToRow(record),
+              licenseId: safeLicenseId,
+              activationId: safeActivationId,
+            },
+          });
+        })
+        .catch((err) => {
+          if (process.env.NODE_ENV !== 'test') {
+            console.error('[DB] Failed to persist event:', err);
+          }
+        });
     }
     return record;
   }
@@ -720,11 +858,26 @@ class DatabaseStore {
 
   saveUser(user: UserRecord): UserRecord {
     this.users.set(user.id, user);
+    if (this.dbEnabled) {
+      prisma.user
+        .upsert({
+          where: { id: user.id },
+          create: this.userToRow(user),
+          update: this.userToRow(user),
+        })
+        .catch((err) => console.error('[DB] Failed to persist user:', err));
+    }
     return user;
   }
 
   deleteUser(id: string): boolean {
-    return this.users.delete(id);
+    const res = this.users.delete(id);
+    if (this.dbEnabled) {
+      prisma.user
+        .delete({ where: { id } })
+        .catch((err) => console.error('[DB] Failed to delete user from db:', err));
+    }
+    return res;
   }
 
   listUsers(): UserRecord[] {
@@ -743,11 +896,26 @@ class DatabaseStore {
   savePlan(plan: PlanRecord): PlanRecord {
     plan.updatedAt = new Date().toISOString();
     this.plans.set(plan.id, plan);
+    if (this.dbEnabled) {
+      prisma.plan
+        .upsert({
+          where: { id: plan.id },
+          create: this.planToRow(plan),
+          update: this.planToRow(plan),
+        })
+        .catch((err) => console.error('[DB] Failed to persist plan:', err));
+    }
     return plan;
   }
 
   deletePlan(id: string): boolean {
-    return this.plans.delete(id);
+    const res = this.plans.delete(id);
+    if (this.dbEnabled) {
+      prisma.plan
+        .delete({ where: { id } })
+        .catch((err) => console.error('[DB] Failed to delete plan from db:', err));
+    }
+    return res;
   }
 
   // System & Payment Gateway Settings

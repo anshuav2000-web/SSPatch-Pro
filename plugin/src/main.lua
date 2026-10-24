@@ -38,15 +38,6 @@ local function handleActivationFlow(statusReason)
         else
             UI.showAlert("Activation Failed", res.message or "Invalid license key.")
         end
-    end, function()
-        -- 7-day trial request
-        local res = Activation.requestTrial()
-        if res.success then
-            UI.showAlert("Trial Started", "Your 7-day trial of SSPatch Pro is now active!")
-            runPatcher()
-        else
-            UI.showAlert("Trial Failed", res.message or "Could not activate trial.")
-        end
     end)
 end
 

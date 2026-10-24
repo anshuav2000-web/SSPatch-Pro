@@ -5,14 +5,15 @@
     Copyright (c) 2026 SSPatch Pro. All rights reserved.
 ]]
 
-return function()
-    -- =========================================================================
-    -- 1. CONFIGURATION & CONSTANTS
-    -- =========================================================================
+local pluginName = select(1, ...)
+local componentName = select(2, ...)
+
+-- =========================================================================
+-- 1. CONFIGURATION & CONSTANTS
+-- =========================================================================
     local PRODUCT_ID = "SSPATCH_PRO"
     local PLUGIN_VERSION = "1.0.0"
     local API_BASE_URL = "https://sspatch-pro-fxx1.onrender.com/api/v1"
-    local OFFLINE_GRACE_SECONDS = 7 * 86400 -- 7 Days
     local USER_VAR_TOKEN = "SSPATCH_PRO_TOKEN"
     local USER_VAR_KEY = "SSPATCH_PRO_KEY"
     local USER_VAR_SYNC = "SSPATCH_PRO_LAST_SYNC"
@@ -209,10 +210,6 @@ return function()
         end
 
         local timeSinceSync = now - (stored.lastSync or now)
-        local graceLeft = OFFLINE_GRACE_SECONDS - timeSinceSync
-        if graceLeft <= 0 then
-            return { valid = false, status = "GRACE_EXPIRED", message = "Offline grace period expired. Online check required." }
-        end
 
         return {
             valid = true,
@@ -220,7 +217,6 @@ return function()
             licenseType = payload.licenseType or "COMMERCIAL",
             customerName = payload.customerName or "Customer",
             expiresAt = tonumber(exp),
-            graceLeft = graceLeft,
             isOffline = timeSinceSync > (24 * 3600),
             token = stored.token,
             key = stored.licenseKey,
@@ -459,9 +455,9 @@ return function()
 
     local function openActivationDialog(reason)
         if not MessageBox then return end
-        local promptMsg = "Enter your license key (SSP-XXXX-XXXX-XXXX-XXXX) to unlock SSPatch Pro:"
+        local promptMsg = "Enter your commercial license key (SSP-XXXX-XXXX-XXXX-XXXX) to unlock SSPatch Pro:"
         if reason and reason ~= "NOT_ACTIVATED" then
-            promptMsg = reason .. "\n\nPlease activate a valid license or start a free 7-day trial:"
+            promptMsg = reason .. "\n\nPlease enter a valid commercial license key to unlock SSPatch Pro:"
         end
 
         local res = MessageBox({
@@ -469,7 +465,6 @@ return function()
             message = promptMsg,
             commands = {
                 {value = 1, name = "Activate Key"},
-                {value = 2, name = "Start 7-Day Trial"},
                 {value = 0, name = "Cancel"}
             },
             inputs = {
@@ -494,7 +489,7 @@ return function()
                 saveLicense(resp.token or resp.licenseToken or "", key)
                 MessageBox({
                     title = "SSPatch Pro — Activated",
-                    message = "SSPatch Pro successfully activated!\n\nLicense Type: " .. (resp.licenseType or "Annual") .. "\nExpires: " .. (resp.expiresAt or "Perpetual"),
+                    message = "SSPatch Pro successfully activated!\n\nLicense Type: " .. (resp.licenseType or "Commercial") .. "\nExpires: " .. (resp.expiresAt or "Perpetual"),
                     commands = {{value=1, name="Continue to Patcher"}}
                 })
                 openPatchDialog()
@@ -505,43 +500,18 @@ return function()
                     commands = {{value=1, name="OK"}}
                 })
             end
-        elseif res.result == 2 then
-            -- Trial activation
-            local devId = getDeviceId()
-            local resp = apiCall("/activate-trial", {
-                deviceId = devId,
-                deviceName = "grandMA3 Console",
-                pluginVersion = PLUGIN_VERSION,
-                grandMA3Version = (Version and Version()) or "2.3.2.0"
-            })
-
-            if resp.success then
-                saveLicense(resp.token or "", resp.licenseKey or "TRIAL")
-                MessageBox({
-                    title = "SSPatch Pro — Trial Active",
-                    message = "Free 7-day trial activated!\nEnjoy full access to SSPatch Pro.",
-                    commands = {{value=1, name="Continue to Patcher"}}
-                })
-                openPatchDialog()
-            else
-                MessageBox({
-                    title = "SSPatch Pro — Trial Error",
-                    message = resp.message or "Could not activate trial on this device.",
-                    commands = {{value=1, name="OK"}}
-                })
-            end
         end
     end
 
     local function openLicensedDashboard(info)
         if not MessageBox then return end
         local expStr = info.expiresAt and os.date("%d %b %Y", info.expiresAt) or "Perpetual"
-        local graceText = info.isOffline and ("\n[!] Offline grace remaining: " .. formatSeconds(info.graceLeft)) or ""
+        local modeText = info.isOffline and "\n[Mode: Offline / Air-Gapped]" or ""
 
         local res = MessageBox({
             title = "SSPatch Pro — Licensed",
             message = string.format("License Status: ACTIVE ✓\n\nType: %s\nExpires: %s\nDevice ID: %s%s",
-                info.licenseType or "Annual", expStr, info.deviceId, graceText),
+                info.licenseType or "Commercial", expStr, info.deviceId, modeText),
             commands = {
                 {value = 1, name = "Start Patcher"},
                 {value = 2, name = "License Details"},
@@ -570,13 +540,37 @@ return function()
         end
     end
 
+    local function checkUSB()
+        local marker = "sspatch_pro_usb_marker.txt"
+        local f = io.open(marker, "r")
+        if f then
+            f:close()
+            return true
+        end
+        return false
+    end
+
     -- =========================================================================
     -- 8. EXECUTION ENTRY POINT
     -- =========================================================================
-    local check = verifyLicenseLocal()
-    if not check.valid then
-        openActivationDialog(check.message)
-    else
-        openLicensedDashboard(check)
+    local function main(display_handle, argument)
+        if not checkUSB() then
+            if MessageBox then
+                MessageBox({
+                    title = "SSPatch Pro — USB Missing",
+                    message = "SSPatch Pro requires a registered USB drive to operate.\n\nPlease ensure your USB drive is inserted and contains 'sspatch_pro_usb_marker.txt' in the plugin folder.",
+                    commands = {{value=1, name="OK"}}
+                })
+            end
+            return
+        end
+
+        local check = verifyLicenseLocal()
+        if not check.valid then
+            openActivationDialog(check.message)
+        else
+            openLicensedDashboard(check)
+        end
     end
-end
+
+    return main

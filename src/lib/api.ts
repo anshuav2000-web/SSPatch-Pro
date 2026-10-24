@@ -156,12 +156,14 @@ export const api = {
   },
 
   // Helper for generating authenticated download URL
-  getDownloadUrl(type: 'standalone' | 'xml' | 'lua' | 'readme', licenseKey?: string): string {
+  getDownloadUrl(type: 'standalone' | 'xml' | 'lua' | 'readme' | 'zip', licenseKey?: string): string {
     const userToken = getStoredUserToken() || '';
     const adminToken = getStoredAdminToken() || '';
     const token = userToken || adminToken;
     const path =
-      type === 'standalone'
+      type === 'zip'
+        ? '/download/plugin-zip'
+        : type === 'standalone'
         ? '/download/plugin-standalone-xml'
         : type === 'xml'
         ? '/download/plugin-xml'
@@ -390,19 +392,6 @@ export const api = {
     return res.json();
   },
 
-  async activateTrial(payload: {
-    deviceId: string;
-    deviceName?: string;
-    pluginVersion?: string;
-    grandMA3Version?: string;
-  }) {
-    const res = await fetch(`${API_BASE}/activate-trial`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    return res.json();
-  },
 
   async validateConsole(payload: { licenseToken: string; deviceId: string; pluginVersion?: string }) {
     const res = await fetch(`${API_BASE}/validate`, {

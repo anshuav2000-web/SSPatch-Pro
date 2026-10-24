@@ -17,7 +17,6 @@ export const config = {
   maxSupportedPluginVersion: '3.0.0',
   apiBaseUrl: process.env.API_BASE_URL || 'http://localhost:3000/api/v1',
   offlineGracePeriodDays: 7,
-  defaultTrialDays: 7,
   defaultAnnualDays: 365,
   defaultMonthlyDays: 30,
 };

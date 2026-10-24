@@ -14,6 +14,8 @@ enum LicenseType {
   PERPETUAL
   STUDIO
   ENTERPRISE
+
+  @@map("license_type")
 }
 
 enum LicenseStatus {
@@ -22,6 +24,8 @@ enum LicenseStatus {
   EXPIRED
   REVOKED
   SUSPENDED
+
+  @@map("license_status")
 }
 
 enum EventType {
@@ -34,6 +38,8 @@ enum EventType {
   LICENSE_REVOKED
   LICENSE_SUSPENDED
   DEVICE_RESET
+
+  @@map("event_type")
 }
 
 model License {
@@ -107,3 +113,45 @@ model AdminUser {
 
   @@map("admin_users")
 }
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  salt         String
+  name         String
+  company      String?
+  role         String    @default("USER")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  lastLoginAt  DateTime  @default(now()) @map("last_login_at")
+
+  @@map("users")
+}
+
+model Plan {
+  id             String      @id
+  name           String
+  price          Float
+  inrPrice       Float?      @map("inr_price")
+  currency       String      @default("USD")
+  billing        String      @default("per year")
+  duration       String
+  maxActivations Int         @default(1) @map("max_activations")
+  licenseType    LicenseType @default(ANNUAL) @map("license_type")
+  popular        Boolean     @default(false)
+  badge          String?
+  description    String
+  features       Json
+  updatedAt      DateTime    @default(now()) @updatedAt @map("updated_at")
+
+  @@map("plans")
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}
+

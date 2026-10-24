@@ -906,6 +906,37 @@ export const UserPortalView: React.FC<UserPortalViewProps> = ({
             <div className="space-y-6">
               {/* Authenticated Download Cards */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {/* Zip Bundle */}
+                <div className="bg-slate-900 border-2 border-indigo-500/50 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 text-[10px] font-extrabold uppercase tracking-wider">
+                        USB Recommended
+                      </span>
+                      <span className="text-[11px] font-mono text-slate-400">~60 KB</span>
+                    </div>
+                    <h3 className="text-base font-bold text-white flex items-center space-x-2">
+                      <Download className="w-5 h-5 text-indigo-400" />
+                      <span>SSPatchPro_USB_Bundle.zip</span>
+                    </h3>
+                    <p className="text-xs text-slate-300 mt-2 leading-relaxed">
+                      Download all files in a pre-structured directory tree. Unzip directly to the root of your grandMA3 USB stick.
+                    </p>
+                    <div className="mt-4 p-2.5 bg-slate-950 rounded-lg border border-slate-800 text-[11px] font-mono text-indigo-400">
+                      Structure: /grandMA3/gma3_library/datapools/plugins/
+                    </div>
+                  </div>
+
+                  <a
+                    href={api.getDownloadUrl('zip', primaryLicenseKey)}
+                    download="SSPatchPro_grandMA3_USB_Package.zip"
+                    className="mt-6 flex items-center justify-center space-x-2 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold rounded-xl text-xs transition shadow-md active:scale-95"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download ZIP Bundle</span>
+                  </a>
+                </div>
+
                 {/* Standalone XML */}
                 <div className="bg-slate-900 border-2 border-emerald-500/50 rounded-2xl p-6 flex flex-col justify-between shadow-xl">
                   <div>
@@ -1106,10 +1137,10 @@ export const UserPortalView: React.FC<UserPortalViewProps> = ({
               <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl text-xs text-slate-300 space-y-2">
                 <div className="flex items-center space-x-2 text-amber-400 font-bold">
                   <ShieldCheck className="w-4 h-4" />
-                  <span>Air-Gapped Venue & Touring Support (7-Day Offline Grace)</span>
+                  <span>Air-Gapped Venue & Touring Support (Full Offline Operation)</span>
                 </div>
                 <p>
-                  Most touring concert and theatre networks are completely air-gapped without internet access. SSPatch Pro issues an HMAC-SHA256 cryptographically signed local token directly into grandMA3 user variables. You can run completely offline for up to 7 consecutive days at your gig without ever contacting the server!
+                  Most touring concert and theatre networks are completely air-gapped without internet access. SSPatch Pro issues an HMAC-SHA256 cryptographically signed local token directly into grandMA3 user variables. You can run completely offline throughout your tour or gig without ever contacting the server!
                 </p>
               </div>
             </div>

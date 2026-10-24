@@ -702,7 +702,7 @@ export const PlansPricingAdminView: React.FC = () => {
                     value={formData.duration}
                     onChange={(e) => setFormData({ ...formData, duration: e.target.value })}
                     className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500"
-                    placeholder="e.g. 1 Year, Perpetual, 7 Days"
+                    placeholder="e.g. 1 Year, Perpetual, 30 Days"
                   />
                 </div>
               </div>

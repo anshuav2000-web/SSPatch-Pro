@@ -1,5 +1,5 @@
 -- SSPatch Pro - License Validation & Token Engine
--- Handles JWT token payload extraction, offline grace period, and expiration checks
+-- Handles JWT token payload extraction, offline operation, and expiration checks
 
 local License = {}
 local Utils = require("plugin.src.utils")
@@ -7,7 +7,6 @@ local Storage = require("plugin.src.storage")
 
 License.PRODUCT_ID = "SSPATCH_PRO"
 License.VERSION = "1.0.0"
-License.OFFLINE_GRACE_PERIOD_SECONDS = 7 * 86400 -- 7 days grace period
 
 -- Decodes and inspects the signed JWT payload without exposing sensitive verification keys
 function License.parseToken(token)
@@ -76,31 +75,17 @@ function License.checkLocalStatus()
         }
     end
     
-    -- Check Offline Grace Period since last server synchronization
+    -- Offline operation is valid for the full life of the token/license
     local lastSync = data.lastValidatedAt or currentTime
     local timeSinceSync = currentTime - lastSync
-    local graceRemaining = License.OFFLINE_GRACE_PERIOD_SECONDS - timeSinceSync
-    local isOfflineGrace = false
-    
-    if timeSinceSync > (24 * 3600) then
-        isOfflineGrace = true
-    end
-    
-    if graceRemaining <= 0 then
-        return {
-            valid = false,
-            status = "GRACE_PERIOD_EXPIRED",
-            message = "Offline grace period expired. Online verification required."
-        }
-    end
+    local isOffline = timeSinceSync > (24 * 3600)
     
     return {
         valid = true,
         status = "ACTIVE",
-        licenseType = payload.licenseType or "ANNUAL",
+        licenseType = payload.licenseType or "COMMERCIAL",
         expiresAt = expTime,
-        graceRemaining = graceRemaining,
-        isOfflineGrace = isOfflineGrace,
+        isOffline = isOffline,
         customerName = payload.customerName,
         deviceId = payload.deviceId or Utils.getDeviceId(),
         token = data.token,

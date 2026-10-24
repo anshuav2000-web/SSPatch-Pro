@@ -152,7 +152,7 @@ return SSPatchPro.Main`;
               Tokens issued by SSPatch Pro are cryptographically signed using HMAC-SHA256 with hardware device binding. The plugin checks the integrity of the JWT payload, validating expiration, product identity, and device fingerprint.
             </p>
             <p>
-              <strong>7-Day Offline Grace Window:</strong> When a console is operating in an isolated lighting network (with no internet access), the plugin performs mathematical verification of the local signed token. The operator receives an unobtrusive notice with the remaining offline days.
+              <strong>Air-Gapped Offline Console Architecture:</strong> When a console is operating in an isolated lighting network (with no internet access), the plugin performs mathematical cryptographic verification of the local signed token. The console runs completely offline for the entire duration of the commercial license without needing constant internet connection.
             </p>
           </div>
         )}

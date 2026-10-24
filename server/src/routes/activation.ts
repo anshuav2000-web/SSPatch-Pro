@@ -43,40 +43,13 @@ activationRouter.post('/activate', (req: Request, res: Response) => {
 
 /**
  * POST /activate-trial
- * Generates and immediately activates a 7-day trial for grandMA3
+ * Deprecated / Discontinued: Trial mode removed per policy
  */
-activationRouter.post('/activate-trial', (req: Request, res: Response) => {
-  const { deviceId, deviceName, pluginVersion, grandMA3Version } = req.body;
-  const ipAddress = (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress || '127.0.0.1';
-
-  const devId = String(deviceId || 'GMA3-CONSOLE-TRIAL').trim();
-
-  // Create trial license
-  const { license, rawKey } = LicenseService.createLicense(
-    {
-      customerName: 'Trial User',
-      customerEmail: `trial-${Date.now()}@sspatchpro.local`,
-      licenseType: 'TRIAL',
-      maxActivations: 1,
-      durationDays: 7,
-      notes: `Automated 7-day trial for device ${devId}`,
-    },
-    ipAddress
-  );
-
-  // Activate device
-  const result = ActivationService.activate({
-    licenseKey: rawKey,
-    deviceId: devId,
-    deviceName: deviceName || 'grandMA3 Console',
-    pluginVersion: pluginVersion || '1.0.0',
-    grandMA3Version: grandMA3Version || '2.3.2.0',
-    ipAddress,
-  });
-
-  return res.json({
-    ...result,
-    licenseKey: rawKey,
+activationRouter.post('/activate-trial', (_req: Request, res: Response) => {
+  return res.status(400).json({
+    success: false,
+    code: 'TRIAL_DISCONTINUED',
+    message: 'Trial mode has been discontinued. A valid commercial license key is required to activate SSPatch Pro.',
   });
 });
 

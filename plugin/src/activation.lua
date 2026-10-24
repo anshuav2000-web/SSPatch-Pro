@@ -96,36 +96,6 @@ function Activation.activate(licenseKey)
     end
 end
 
--- Activate a 7-day trial license
-function Activation.requestTrial()
-    local deviceId = Utils.getDeviceId()
-    local gmaVersion = (Version and type(Version) == "function" and Version()) or "2.3.2.0"
-    
-    local response = httpPost("/activate-trial", {
-        deviceId = deviceId,
-        deviceName = "grandMA3 Console",
-        pluginVersion = "1.0.0",
-        grandMA3Version = gmaVersion
-    })
-    
-    if response and response.success then
-        Storage.save(response.token or "", response.licenseKey or "TRIAL", "ACTIVE")
-        return {
-            success = true,
-            status = "ACTIVE",
-            licenseType = "TRIAL",
-            expiresAt = response.expiresAt,
-            message = "Trial activated! Valid for 7 days."
-        }
-    else
-        return {
-            success = false,
-            code = response and response.code or "TRIAL_FAILED",
-            message = response and response.message or "Trial request failed."
-        }
-    end
-end
-
 -- Periodic online validation check
 function Activation.validateOnline(token)
     local deviceId = Utils.getDeviceId()
@@ -141,7 +111,7 @@ function Activation.validateOnline(token)
         Storage.save(cache.token, cache.licenseKey, response.status or "ACTIVE")
         return { valid = true, status = response.status or "ACTIVE" }
     elseif response and response.code == "SERVER_UNAVAILABLE" then
-        -- Return offline grace flag
+        -- Return offline operation flag
         return { valid = true, offline = true, message = response.message }
     else
         return {

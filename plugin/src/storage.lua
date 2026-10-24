@@ -14,7 +14,6 @@ Storage.cache = {
     token = nil,
     licenseKey = nil,
     lastValidatedAt = nil,
-    offlineGraceExpiry = nil,
     status = "NOT_ACTIVATED"
 }
 

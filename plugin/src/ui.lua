@@ -5,14 +5,14 @@ local UI = {}
 local Utils = require("plugin.src.utils")
 
 -- Shows Activation Dialog when no valid license is active
-function UI.showActivationDialog(currentStatus, onActivate, onTrial)
+function UI.showActivationDialog(currentStatus, onActivate)
     if not (MessageBox and type(MessageBox) == "function") then
         return nil
     end
     
     local msg = "A valid commercial license is required to use SSPatch Pro.\n\nEnter your 16-character license key (SSP-XXXX-XXXX-XXXX-XXXX) below:"
     if currentStatus and currentStatus ~= "NOT_ACTIVATED" then
-        msg = string.format("Status: %s\n\nPlease enter a valid license key or activate a free 7-day trial:", currentStatus)
+        msg = string.format("Status: %s\n\nPlease enter a valid commercial license key to unlock SSPatch Pro:", currentStatus)
     end
     
     local result = MessageBox({
@@ -20,7 +20,6 @@ function UI.showActivationDialog(currentStatus, onActivate, onTrial)
         message = msg,
         commands = {
             {value = 1, name = "Activate Key"},
-            {value = 2, name = "Start 7-Day Trial"},
             {value = 0, name = "Cancel"}
         },
         inputs = {
@@ -31,8 +30,6 @@ function UI.showActivationDialog(currentStatus, onActivate, onTrial)
     if result.result == 1 then
         local key = result.inputs and result.inputs["License Key"]
         if onActivate then onActivate(key) end
-    elseif result.result == 2 then
-        if onTrial then onTrial() end
     end
     
     return result
@@ -49,16 +46,16 @@ function UI.showLicensedDashboard(licenseInfo, onStartPatcher, onShowInfo, onDea
         expText = os.date("%d %b %Y", licenseInfo.expiresAt)
     end
     
-    local graceNote = ""
-    if licenseInfo.isOfflineGrace then
-        graceNote = string.format("\n(Offline mode: %s remaining)", Utils.formatDuration(licenseInfo.graceRemaining))
+    local modeNote = ""
+    if licenseInfo.isOffline then
+        modeNote = "\n(Mode: Offline / Air-Gapped)"
     end
     
     local msg = string.format(
         "License Status: ACTIVE ✓\n\nLicense Type: %s\nExpires: %s%s\nDevice ID: %s",
         licenseInfo.licenseType or "Commercial",
         expText,
-        graceNote,
+        modeNote,
         licenseInfo.deviceId or "Activated"
     )
     
@@ -132,12 +129,12 @@ function UI.showLicenseInfo(info)
         "Owner: %s\n" ..
         "Expiration: %s\n" ..
         "Device: %s\n" ..
-        "Offline Grace: %s",
+        "Network State: %s",
         info.licenseType or "Commercial",
         info.customerName or "Registered Customer",
         expText,
         info.deviceId or "This Console",
-        info.isOfflineGrace and Utils.formatDuration(info.graceRemaining) or "Fully Synchronized"
+        info.isOffline and "Offline (Air-Gapped Validated)" or "Online / Synchronized"
     )
     
     MessageBox({

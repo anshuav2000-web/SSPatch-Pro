@@ -45,8 +45,6 @@ export class LicenseService {
       expiresAt = new Date(input.expiresAt).toISOString();
     } else if (input.durationDays !== null && input.durationDays !== undefined) {
       expiresAt = new Date(now.getTime() + input.durationDays * 24 * 60 * 60 * 1000).toISOString();
-    } else if (input.licenseType === 'TRIAL') {
-      expiresAt = new Date(now.getTime() + config.defaultTrialDays * 24 * 60 * 60 * 1000).toISOString();
     } else if (input.licenseType === 'ANNUAL') {
       expiresAt = new Date(now.getTime() + config.defaultAnnualDays * 24 * 60 * 60 * 1000).toISOString();
     } else if (input.licenseType === 'MONTHLY') {
@@ -56,7 +54,6 @@ export class LicenseService {
     }
 
     let defaultMaxActivations = 2;
-    if (input.licenseType === 'TRIAL') defaultMaxActivations = 1;
     if (input.licenseType === 'ENTERPRISE') defaultMaxActivations = 10;
     if (input.licenseType === 'STUDIO') defaultMaxActivations = 5;
 

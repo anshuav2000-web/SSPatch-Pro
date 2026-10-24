@@ -8,8 +8,12 @@ import { portalRouter } from './server/src/routes/portal.js';
 import { healthRouter } from './server/src/routes/health.js';
 import { authRouter } from './server/src/routes/auth.js';
 import { paymentRouter } from './server/src/routes/payment.js';
+import { db } from './server/src/db/store.js';
 
 async function startServer() {
+  // Initialize PostgreSQL persistence if DATABASE_URL is configured
+  await db.init();
+
   const app = express();
   const PORT = 3000;
 

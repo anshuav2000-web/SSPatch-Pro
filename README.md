@@ -15,9 +15,9 @@
    - 24-character structured keys: `SSP-XXXX-XXXX-XXXX-XXXX`.
    - Server-side salted SHA-256 key hashing (zero plaintext storage).
    - Signed JSON Web Tokens (JWT) with HMAC-SHA256 signature and hardware station binding.
-   - Multi-tier support: `TRIAL (7D)`, `MONTHLY`, `ANNUAL`, `PERPETUAL`, `STUDIO (5)`, `ENTERPRISE (10)`.
+   - Multi-tier support: `MONTHLY`, `ANNUAL`, `PERPETUAL`, `STUDIO (5)`, `ENTERPRISE (10)`.
 
-3. **Offline Grace Mode (7 Days)**:
+3. **Full Air-Gapped Offline Operation**:
    - Full offline resilience for arena, stadium, and tour production environments where consoles lack internet access.
    - Cryptographic offline token validation directly within the grandMA3 Lua runtime.
 
