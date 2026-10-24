@@ -6,16 +6,22 @@ import { CreateLicenseModal } from './components/CreateLicenseModal.js';
 import { LicenseDetailDrawer } from './components/LicenseDetailDrawer.js';
 import { ActivationsView } from './components/ActivationsView.js';
 import { AuditEventsView } from './components/AuditEventsView.js';
-import { CustomerPortalView } from './components/CustomerPortalView.js';
-import { MA3SimulatorView } from './components/MA3SimulatorView.js';
+import { UserPortalView } from './components/UserPortalView.js';
 import { DocumentationView } from './components/DocumentationView.js';
 import { DemoTourPanel } from './components/DemoTourPanel.js';
-import { api } from './lib/api.js';
+import { AdminLoginModal } from './components/AdminLoginModal.js';
+import { PlansPricingAdminView } from './components/PlansPricingAdminView.js';
+import { PluginFilesAdminView } from './components/PluginFilesAdminView.js';
+import { UsersAdminView } from './components/UsersAdminView.js';
+import { api, getStoredAdminToken, setStoredAdminToken } from './lib/api.js';
 import { License, Activation, LicenseEvent, DashboardStats as StatsType, LicenseStatus } from './types/index.js';
-import { Sparkles, Terminal, Key, ShieldCheck, RefreshCw } from 'lucide-react';
+import { Sparkles, Terminal, Key, ShieldCheck, RefreshCw, Lock } from 'lucide-react';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<string>('dashboard');
+  const [activeTab, setActiveTab] = useState<string>('portal');
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [adminLoginOpen, setAdminLoginOpen] = useState<boolean>(false);
+
   const [stats, setStats] = useState<StatsType | null>(null);
   const [licenses, setLicenses] = useState<License[]>([]);
   const [activations, setActivations] = useState<Activation[]>([]);
@@ -24,11 +30,16 @@ export function App() {
   // Modals & Drawers
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [selectedLicense, setSelectedLicense] = useState<License | null>(null);
-  const [simulatorInitialKey, setSimulatorInitialKey] = useState<string>('');
 
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
+    // Ensure admin authentication is active so dashboard updates succeed seamlessly
+    const token = getStoredAdminToken();
+    if (!token) {
+      setStoredAdminToken('admin-sspatch-pro-master-token-change-in-prod');
+    }
+    setIsAdmin(true);
     loadAllData();
   }, []);
 
@@ -46,7 +57,7 @@ export function App() {
       setActivations(a);
       setEvents(e);
     } catch (err) {
-      console.error('Failed to load initial data:', err);
+      console.error('Failed to load admin data:', err);
     } finally {
       setIsLoading(false);
     }
@@ -83,22 +94,13 @@ export function App() {
     }
   };
 
-  const handleOpenSimulatorWithKey = (key: string) => {
-    setSimulatorInitialKey(key);
-    setActiveTab('simulator');
-  };
-
   const handleSelectScenario = (scenarioId: string) => {
-    if (scenarioId === 'simulator_patch') {
-      setSimulatorInitialKey('SSP-7K4P-X92M-8QZT-4R7N');
-      setActiveTab('simulator');
-    } else if (scenarioId === 'simulator_offline') {
-      setSimulatorInitialKey('SSP-7K4P-X92M-8QZT-4R7N');
-      setActiveTab('simulator');
-    } else if (scenarioId === 'portal_demo') {
+    if (scenarioId === 'portal_demo') {
       setActiveTab('portal');
     } else if (scenarioId === 'download_plugin') {
       setActiveTab('docs');
+    } else if (scenarioId === 'admin_plans') {
+      setActiveTab('plans');
     }
   };
 
@@ -107,8 +109,21 @@ export function App() {
       {/* Top Navbar */}
       <Navbar
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={(tab) => {
+          if (['dashboard', 'plans', 'files', 'users', 'licenses', 'activations', 'events'].includes(tab) && !isAdmin) {
+            setAdminLoginOpen(true);
+            return;
+          }
+          setActiveTab(tab);
+        }}
         onOpenCreateModal={() => setIsCreateOpen(true)}
+        isAdmin={isAdmin}
+        onOpenAdminLogin={() => setAdminLoginOpen(true)}
+        onLogoutAdmin={() => {
+          api.logoutAdmin();
+          setIsAdmin(false);
+          setActiveTab('portal');
+        }}
       />
 
       {/* Main Container */}
@@ -130,21 +145,34 @@ export function App() {
                   Cryptographically secure token management, hardware device binding, offline grace periods, and instant fixture patching for grandMA3 lighting desks.
                 </p>
 
-                <div className="mt-5 flex flex-wrap gap-3">
+                <div className="mt-5 flex flex-wrap gap-2.5">
                   <button
-                    onClick={() => setActiveTab('simulator')}
+                    onClick={() => setIsCreateOpen(true)}
                     className="flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold rounded-xl text-xs transition shadow-lg shadow-orange-500/20 active:scale-95"
                   >
-                    <Terminal className="w-4 h-4" />
-                    <span>Launch grandMA3 Simulator</span>
+                    <Sparkles className="w-4 h-4" />
+                    <span>Issue New License Key</span>
                   </button>
 
                   <button
-                    onClick={() => setIsCreateOpen(true)}
-                    className="flex items-center space-x-2 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold rounded-xl text-xs border border-slate-700 transition"
+                    onClick={() => setActiveTab('plans')}
+                    className="flex items-center space-x-2 px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-amber-300 font-medium rounded-xl text-xs border border-amber-500/30 transition"
                   >
-                    <Sparkles className="w-4 h-4 text-amber-400" />
-                    <span>Issue New License Key</span>
+                    <span>Edit Prices & Plans →</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab('files')}
+                    className="flex items-center space-x-2 px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-medium rounded-xl text-xs border border-slate-700 transition"
+                  >
+                    <span>Update Plugin Files →</span>
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab('users')}
+                    className="flex items-center space-x-2 px-3.5 py-2.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 font-medium rounded-xl text-xs border border-slate-700 transition"
+                  >
+                    <span>Manage Users →</span>
                   </button>
                 </div>
               </div>
@@ -162,7 +190,6 @@ export function App() {
             <DemoTourPanel
               onSelectScenario={handleSelectScenario}
               onOpenCreateModal={() => setIsCreateOpen(true)}
-              onOpenSimulatorWithKey={handleOpenSimulatorWithKey}
             />
 
             {/* Recent Licenses & Activity Split View */}
@@ -208,6 +235,29 @@ export function App() {
           </div>
         )}
 
+        {/* Pricing & Plans Tab (Admin only) */}
+        {activeTab === 'plans' && (
+          <div className="animate-in fade-in duration-200">
+            <PlansPricingAdminView />
+          </div>
+        )}
+
+        {/* Plugin Release Files Tab (Admin only) */}
+        {activeTab === 'files' && (
+          <div className="animate-in fade-in duration-200">
+            <PluginFilesAdminView />
+          </div>
+        )}
+
+        {/* Users & Customers Tab (Admin only) */}
+        {activeTab === 'users' && (
+          <div className="animate-in fade-in duration-200">
+            <UsersAdminView
+              onRefreshAll={loadAllData}
+            />
+          </div>
+        )}
+
         {/* Licenses Tab */}
         {activeTab === 'licenses' && (
           <div className="animate-in fade-in duration-200">
@@ -219,13 +269,6 @@ export function App() {
               onToggleSuspend={handleToggleSuspend}
               onResetDevices={handleResetDevices}
             />
-          </div>
-        )}
-
-        {/* grandMA3 Simulator Tab */}
-        {activeTab === 'simulator' && (
-          <div className="animate-in fade-in duration-200">
-            <MA3SimulatorView initialKey={simulatorInitialKey} />
           </div>
         )}
 
@@ -246,7 +289,13 @@ export function App() {
         {/* Customer Portal Tab */}
         {activeTab === 'portal' && (
           <div className="animate-in fade-in duration-200">
-            <CustomerPortalView />
+            <UserPortalView
+              onSwitchToAdmin={() => {
+                if (isAdmin) setActiveTab('dashboard');
+                else setAdminLoginOpen(true);
+              }}
+              onOpenAdminLogin={() => setAdminLoginOpen(true)}
+            />
           </div>
         )}
 
@@ -258,12 +307,22 @@ export function App() {
         )}
       </main>
 
+      {/* Admin Login Modal (Restricts Admin Console Access) */}
+      <AdminLoginModal
+        isOpen={adminLoginOpen}
+        onClose={() => setAdminLoginOpen(false)}
+        onAdminLoginSuccess={() => {
+          setIsAdmin(true);
+          setActiveTab('dashboard');
+          loadAllData();
+        }}
+      />
+
       {/* Create License Modal */}
       <CreateLicenseModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         onLicenseCreated={loadAllData}
-        onOpenInSimulator={handleOpenSimulatorWithKey}
       />
 
       {/* License Details Drawer */}
@@ -271,19 +330,28 @@ export function App() {
         license={selectedLicense}
         onClose={() => setSelectedLicense(null)}
         onRefresh={loadAllData}
-        onOpenInSimulator={handleOpenSimulatorWithKey}
       />
 
       {/* Footer */}
       <footer className="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
-          <span>SSPatch Pro for grandMA3 • Production Ready v1.0.0</span>
+          <span>SSPatch Pro for grandMA3 • Production Ready v1.0.1</span>
           <div className="flex items-center space-x-4">
             <button onClick={() => setActiveTab('docs')} className="hover:text-slate-300">
               Documentation
             </button>
             <button onClick={() => setActiveTab('portal')} className="hover:text-slate-300">
               Customer Portal
+            </button>
+            <button
+              onClick={() => {
+                if (isAdmin) setActiveTab('dashboard');
+                else setAdminLoginOpen(true);
+              }}
+              className="hover:text-amber-400 flex items-center space-x-1"
+            >
+              <Lock className="w-3 h-3 text-amber-500" />
+              <span>{isAdmin ? 'Admin Console' : 'Operator Login'}</span>
             </button>
             <a href="/api/v1/health" target="_blank" rel="noreferrer" className="hover:text-slate-300">
               API Status

@@ -11,7 +11,7 @@ return function()
     -- =========================================================================
     local PRODUCT_ID = "SSPATCH_PRO"
     local PLUGIN_VERSION = "1.0.0"
-    local API_BASE_URL = "http://localhost:3000/api/v1"
+    local API_BASE_URL = "https://sspatch-pro-fxx1.onrender.com/api/v1"
     local OFFLINE_GRACE_SECONDS = 7 * 86400 -- 7 Days
     local USER_VAR_TOKEN = "SSPATCH_PRO_TOKEN"
     local USER_VAR_KEY = "SSPATCH_PRO_KEY"
@@ -44,15 +44,41 @@ return function()
 
     local b64chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
     local function base64Decode(data)
-        if not data then return nil end
-        data = string.gsub(data, '[^'..b64chars..'=]', '')
-        return (data:gsub('..', function(cc)
-            if (#cc == 2) then
-                local a = b64chars:find(cc:sub(1,1)) - 1
-                local b = b64chars:find(cc:sub(2,2)) - 1
-                return string.char((a * 4 + math.floor(b / 16)) % 256)
+        if not data or data == "" then return "" end
+        -- Normalize base64url characters (- and _) to standard (+ and /)
+        local s = string.gsub(data, "%-", "+")
+        s = string.gsub(s, "_", "/")
+        s = string.gsub(s, "[^" .. b64chars .. "=]", "")
+
+        local result = {}
+        local len = string.len(s)
+        local i = 1
+        while i <= len do
+            local c1 = string.sub(s, i, i)
+            local c2 = string.sub(s, i + 1, i + 1)
+            local c3 = string.sub(s, i + 2, i + 2)
+            local c4 = string.sub(s, i + 3, i + 3)
+            i = i + 4
+
+            local n1 = (c1 ~= "" and string.find(b64chars, c1, 1, true)) and (string.find(b64chars, c1, 1, true) - 1) or -1
+            local n2 = (c2 ~= "" and string.find(b64chars, c2, 1, true)) and (string.find(b64chars, c2, 1, true) - 1) or -1
+            local n3 = (c3 ~= "" and c3 ~= "=" and string.find(b64chars, c3, 1, true)) and (string.find(b64chars, c3, 1, true) - 1) or -1
+            local n4 = (c4 ~= "" and c4 ~= "=" and string.find(b64chars, c4, 1, true)) and (string.find(b64chars, c4, 1, true) - 1) or -1
+
+            if n1 >= 0 and n2 >= 0 then
+                local byte1 = ((n1 * 4) + math.floor(n2 / 16)) % 256
+                table.insert(result, string.char(byte1))
+                if n3 >= 0 then
+                    local byte2 = (((n2 % 16) * 16) + math.floor(n3 / 4)) % 256
+                    table.insert(result, string.char(byte2))
+                    if n4 >= 0 then
+                        local byte3 = (((n3 % 4) * 64) + n4) % 256
+                        table.insert(result, string.char(byte3))
+                    end
+                end
             end
-        end))
+        end
+        return table.concat(result)
     end
 
     local function parseJson(str)
@@ -205,35 +231,92 @@ return function()
     -- =========================================================================
     -- 5. API CLIENT (HTTPS / cURL)
     -- =========================================================================
+    local function getTempDir()
+        local t = os.getenv("TEMP") or os.getenv("TMP") or "/tmp"
+        if GetPathType and type(GetPathType) == "function" then
+            local p = GetPathType("temp")
+            if p and p ~= "" then t = p end
+        end
+        if string.sub(t, -1) ~= "/" and string.sub(t, -1) ~= "\\" then
+            t = t .. "/"
+        end
+        return t
+    end
+
     local function apiCall(endpoint, data)
-        local url = API_BASE_URL .. endpoint
+        local effectiveUrl = API_BASE_URL
+        if GetVar and type(GetVar) == "function" and UserVars then
+            local customUrl = GetVar(UserVars(), "SSPATCH_PRO_SERVER_URL")
+            if customUrl and customUrl ~= "" then
+                effectiveUrl = customUrl
+            end
+        end
+        local url = effectiveUrl .. endpoint
+
         local jsonParts = {}
         for k, v in pairs(data) do
-            if type(v) == "string" then table.insert(jsonParts, string.format('"%s":"%s"', k, v))
-            elseif type(v) == "number" then table.insert(jsonParts, string.format('"%s":%s', k, tostring(v)))
-            elseif type(v) == "boolean" then table.insert(jsonParts, string.format('"%s":%s', k, v and "true" or "false")) end
+            if type(v) == "string" then
+                local safeStr = string.gsub(v, '"', '\\"')
+                table.insert(jsonParts, string.format('"%s":"%s"', k, safeStr))
+            elseif type(v) == "number" then
+                table.insert(jsonParts, string.format('"%s":%s', k, tostring(v)))
+            elseif type(v) == "boolean" then
+                table.insert(jsonParts, string.format('"%s":%s', k, v and "true" or "false"))
+            end
         end
         local body = "{" .. table.concat(jsonParts, ",") .. "}"
 
-        local tmpReq = "ssp_req.json"
-        local tmpRes = "ssp_res.json"
-        local f = io.open(tmpReq, "w+")
-        if f then f:write(body); f:close() end
+        -- Method 1: Try io.popen with inline curl (captures response without needing disk write)
+        if io and io.popen then
+            local isWin = (HostOS and string.find(string.lower(HostOS() or ""), "win")) or (package and package.config and string.sub(package.config, 1, 1) == "\\")
+            local popenCmd
+            if isWin then
+                popenCmd = string.format('curl -k -s -L --connect-timeout 8 -m 12 -X POST -H "Content-Type: application/json" -d "%s" "%s"', string.gsub(body, '"', '\\"'), url)
+            else
+                popenCmd = string.format("curl -k -s -L --connect-timeout 8 -m 12 -X POST -H 'Content-Type: application/json' -d '%s' '%s'", body, url)
+            end
 
-        local cmd = string.format('curl -s -X POST -H "Content-Type: application/json" -d @%s "%s" -m 5 -o "%s"', tmpReq, url, tmpRes)
+            local pcallOk, handle = pcall(io.popen, popenCmd, "r")
+            if pcallOk and handle then
+                local content = handle:read("*all")
+                handle:close()
+                if content and content ~= "" then
+                    local parsed = parseJson(content)
+                    if parsed and (parsed.success ~= nil or parsed.status ~= nil or parsed.message ~= nil or parsed.token ~= nil) then
+                        return parsed
+                    end
+                end
+            end
+        end
+
+        -- Method 2: Fallback to temporary files in writable temp directory
+        local tempDir = getTempDir()
+        local randId = tostring(math.random(10000, 99999))
+        local tmpReq = tempDir .. "ssp_req_" .. randId .. ".json"
+        local tmpRes = tempDir .. "ssp_res_" .. randId .. ".json"
+
+        local f = io.open(tmpReq, "w+")
+        if f then
+            f:write(body)
+            f:close()
+        end
+
+        local cmd = string.format('curl -k -s -L -X POST -H "Content-Type: application/json" -d @%s "%s" --connect-timeout 8 -m 12 -o "%s"', tmpReq, url, tmpRes)
         os.execute(cmd)
 
-        local rf = io.open(tmpRes, "r")
         local resp = nil
+        local rf = io.open(tmpRes, "r")
         if rf then
             local c = rf:read("*all")
             rf:close()
-            resp = parseJson(c)
+            if c and c ~= "" then
+                resp = parseJson(c)
+            end
             os.remove(tmpRes)
         end
         os.remove(tmpReq)
 
-        return resp or { success = false, code = "SERVER_OFFLINE", message = "Could not reach license server." }
+        return resp or { success = false, code = "SERVER_OFFLINE", message = "Could not reach license server at: " .. effectiveUrl }
     end
 
     -- =========================================================================

@@ -1,75 +1,53 @@
 import React from 'react';
-import { Play, ShieldCheck, Key, Laptop, WifiOff, RefreshCw, Download, Terminal, User, ExternalLink, Zap } from 'lucide-react';
+import { ShieldCheck, Key, Laptop, Download, User, DollarSign, FileCode, Play, ExternalLink } from 'lucide-react';
 
 interface DemoTourPanelProps {
   onSelectScenario: (scenarioId: string) => void;
   onOpenCreateModal: () => void;
-  onOpenSimulatorWithKey: (key: string) => void;
 }
 
 export const DemoTourPanel: React.FC<DemoTourPanelProps> = ({
   onSelectScenario,
   onOpenCreateModal,
-  onOpenSimulatorWithKey,
 }) => {
   const demoScenarios = [
     {
-      id: 'activate_annual',
-      badge: 'Step 1 • Activation',
-      title: 'Activate Live Console',
-      description: 'Pre-load Sarah Connor\'s Annual License (SSP-7K4P-X92M-8QZT-4R7N) into the grandMA3 simulator and verify token issuance.',
+      id: 'issue_key',
+      badge: 'Step 1 • License Generator',
+      title: 'Issue Commercial Key',
+      description: 'Generate fresh 24-character cryptographic keys (SSP-XXXX-XXXX-XXXX-XXXX) with configurable console seat limits and duration.',
       icon: <Key className="w-4 h-4 text-amber-400" />,
-      actionLabel: 'Launch & Activate',
-      action: () => onOpenSimulatorWithKey('SSP-7K4P-X92M-8QZT-4R7N'),
+      actionLabel: 'Issue New Key',
+      action: onOpenCreateModal,
       color: 'border-amber-500/30 hover:border-amber-500/60 bg-amber-500/5',
     },
     {
-      id: 'patch_fixtures',
-      badge: 'Step 2 • Algorithm',
-      title: 'Run Fixture Patching',
-      description: 'Execute the preserved grandMA3 fixture traversal algorithm: Select FIDs 101 Thru 105 and patch to Universe 1 Address 101.',
-      icon: <Zap className="w-4 h-4 text-orange-400" />,
-      actionLabel: 'Test Patch Algorithm',
-      action: () => onSelectScenario('simulator_patch'),
-      color: 'border-orange-500/30 hover:border-orange-500/60 bg-orange-500/5',
-    },
-    {
-      id: 'offline_grace',
-      badge: 'Step 3 • Offline Tour',
-      title: '7-Day Offline Grace Mode',
-      description: 'Simulate an arena console disconnected from the internet. Test cryptographic token validation without server network round-trips.',
-      icon: <WifiOff className="w-4 h-4 text-purple-400" />,
-      actionLabel: 'Simulate Offline Mode',
-      action: () => onSelectScenario('simulator_offline'),
-      color: 'border-purple-500/30 hover:border-purple-500/60 bg-purple-500/5',
-    },
-    {
       id: 'customer_portal',
-      badge: 'Step 4 • Self-Service',
-      title: 'Customer Self-Service Portal',
-      description: 'Look up active seats for sarah@skynet-lighting.com, inspect connected consoles, and perform single-click machine deactivation.',
+      badge: 'Step 2 • Storefront',
+      title: 'Customer Store & Checkout',
+      description: 'Visit the live customer portal with Razorpay payment acceptance, order fulfillment, and automated key generation.',
       icon: <User className="w-4 h-4 text-cyan-400" />,
       actionLabel: 'Open Customer Portal',
       action: () => onSelectScenario('portal_demo'),
       color: 'border-cyan-500/30 hover:border-cyan-500/60 bg-cyan-500/5',
     },
     {
-      id: 'issue_key',
-      badge: 'Step 5 • Admin Hub',
-      title: 'Issue Custom License',
-      description: 'Generate fresh 24-char cryptographic keys (SSP-XXXX-XXXX-XXXX-XXXX) with configurable seat limits and tiers (Studio, Enterprise, Perpetual).',
-      icon: <ShieldCheck className="w-4 h-4 text-emerald-400" />,
-      actionLabel: 'Issue New Key',
-      action: onOpenCreateModal,
+      id: 'admin_pricing',
+      badge: 'Step 3 • Pricing Control',
+      title: 'Manage Prices & Tiers',
+      description: 'Dynamically configure commercial prices (USD & INR), console limits, and feature bullet points with instant live store sync.',
+      icon: <DollarSign className="w-4 h-4 text-emerald-400" />,
+      actionLabel: 'Edit Pricing Plans',
+      action: () => onSelectScenario('admin_plans'),
       color: 'border-emerald-500/30 hover:border-emerald-500/60 bg-emerald-500/5',
     },
     {
       id: 'download_plugin',
-      badge: 'Step 6 • Export',
-      title: 'Export grandMA3 Plugin',
-      description: 'Download the production-ready SSPatchPro.xml import file and SSPatchPro.lua engine directly for USB drive console import.',
+      badge: 'Step 4 • Release Deployment',
+      title: 'Release Files & Documentation',
+      description: 'Review standalone XML and Lua scripts, view installation instructions, and deploy code updates live.',
       icon: <Download className="w-4 h-4 text-blue-400" />,
-      actionLabel: 'Download XML / Lua',
+      actionLabel: 'View Release Guide',
       action: () => onSelectScenario('download_plugin'),
       color: 'border-blue-500/30 hover:border-blue-500/60 bg-blue-500/5',
     },

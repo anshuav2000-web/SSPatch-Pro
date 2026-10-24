@@ -124,7 +124,7 @@ return SSPatchPro.Main`;
               <li>Insert the USB drive into your grandMA3 console (or launch grandMA3 onPC).</li>
               <li>Open an empty tile in the <strong>Plugin Pool</strong> and tap <strong>Edit</strong>.</li>
               <li>Tap <strong>Import</strong> at the bottom left, select your USB drive, choose <strong>SSPatch Pro</strong>, and tap <strong>Import</strong>.</li>
-              <li>Tap the newly imported SSPatch Pro tile. Enter your commercial license key <code className="text-amber-400 bg-slate-950 px-1.5 py-0.5 rounded">SSP-XXXX-XXXX-XXXX-XXXX</code> or tap <strong>Start 7-Day Trial</strong>.</li>
+              <li>Tap the newly imported SSPatch Pro tile. Enter your commercial license key <code className="text-amber-400 bg-slate-950 px-1.5 py-0.5 rounded">SSP-XXXX-XXXX-XXXX-XXXX</code> to activate immediately.</li>
             </ol>
           </div>
         )}
@@ -136,10 +136,6 @@ return SSPatchPro.Main`;
               <div>
                 <span className="text-emerald-400 font-bold">POST</span> <span className="text-white">/api/v1/activate</span>
                 <p className="text-slate-400 mt-1 text-[11px]">Payload: <code>{`{ "licenseKey": "SSP-...", "deviceId": "GMA3-...", "deviceName": "FOH GMA3" }`}</code></p>
-              </div>
-              <div className="pt-2 border-t border-slate-800">
-                <span className="text-emerald-400 font-bold">POST</span> <span className="text-white">/api/v1/activate-trial</span>
-                <p className="text-slate-400 mt-1 text-[11px]">Payload: <code>{`{ "deviceId": "GMA3-..." }`}</code></p>
               </div>
               <div className="pt-2 border-t border-slate-800">
                 <span className="text-blue-400 font-bold">POST</span> <span className="text-white">/api/v1/validate</span>

@@ -119,7 +119,6 @@ export const LicensesView: React.FC<LicensesViewProps> = ({
             <option value="ANNUAL">Annual</option>
             <option value="PERPETUAL">Perpetual</option>
             <option value="MONTHLY">Monthly</option>
-            <option value="TRIAL">Trial</option>
             <option value="STUDIO">Studio</option>
             <option value="ENTERPRISE">Enterprise</option>
           </select>

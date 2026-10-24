@@ -70,8 +70,45 @@ export interface AdminUserRecord {
   createdAt: string;
 }
 
+export interface UserRecord {
+  id: string;
+  email: string;
+  passwordHash: string;
+  salt: string;
+  name: string;
+  company?: string;
+  role: 'USER' | 'ADMIN';
+  createdAt: string;
+  lastLoginAt: string;
+}
+
+export interface PlanRecord {
+  id: string;
+  name: string;
+  price: number;
+  inrPrice?: number;
+  currency: string;
+  billing: string;
+  duration: string;
+  maxActivations: number;
+  licenseType: LicenseType;
+  popular?: boolean;
+  badge?: string;
+  description: string;
+  features: string[];
+  updatedAt?: string;
+}
+
 export function hashKey(key: string): string {
   return crypto.createHash('sha256').update(key.trim().toUpperCase()).digest('hex');
+}
+
+export function generateSalt(): string {
+  return crypto.randomBytes(16).toString('hex');
+}
+
+export function hashPassword(password: string, salt: string): string {
+  return crypto.pbkdf2Sync(password, salt, 1000, 64, 'sha512').toString('hex');
 }
 
 // In-Memory Database Store with initial seed data
@@ -80,6 +117,8 @@ class DatabaseStore {
   public activations: Map<string, ActivationRecord> = new Map();
   public events: LicenseEventRecord[] = [];
   public adminUsers: Map<string, AdminUserRecord> = new Map();
+  public users: Map<string, UserRecord> = new Map();
+  public plans: Map<string, PlanRecord> = new Map();
 
   // True when DATABASE_URL is set and the initial Postgres connection check
   // in init() succeeded. When false, the store behaves exactly as the
@@ -300,8 +339,109 @@ class DatabaseStore {
   }
 
   private seedInitialData() {
-    // 1. Seed Demo Admin User
+    // 0. Seed Default Commercial Plans (Trial option removed per request)
+    const defaultPlans: PlanRecord[] = [
+      {
+        id: 'onpc',
+        name: 'onPC Programmer Solo',
+        price: 49,
+        inrPrice: 4100,
+        currency: 'USD',
+        billing: 'per year',
+        duration: '1 Year',
+        maxActivations: 1,
+        licenseType: 'ANNUAL',
+        popular: false,
+        description: 'Ideal for freelance lighting programmers using grandMA3 onPC for prep, previz, and shows.',
+        features: [
+          '1 grandMA3 onPC or Console seat',
+          'Full gapless & offset fixture auto-patching',
+          'Multi-instance LED bar & strobe engine',
+          '7-Day offline grace period at gigs',
+          'Free software updates for 12 months',
+          'Email support with 24h turnaround',
+        ],
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'touring',
+        name: 'Touring Pro Perpetual',
+        price: 129,
+        inrPrice: 10800,
+        currency: 'USD',
+        billing: 'lifetime',
+        duration: 'Perpetual',
+        maxActivations: 3,
+        licenseType: 'PERPETUAL',
+        popular: true,
+        badge: 'MOST POPULAR',
+        description: 'The industry favorite for touring designers. Covers FOH Console, Backup Console, and Previz onPC.',
+        features: [
+          '3 grandMA3 Console seats (Main + Backup + onPC)',
+          'Perpetual lifetime license (Never expires)',
+          '7-Day offline token cache (No internet required at gig)',
+          'Self-service seat transfer & console deactivation',
+          'Includes Standalone XML + Lua modular files',
+          'Priority touring support hotline & ticket system',
+        ],
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: 'enterprise',
+        name: 'Production House Master',
+        price: 299,
+        inrPrice: 25000,
+        currency: 'USD',
+        billing: 'lifetime',
+        duration: 'Perpetual',
+        maxActivations: 10,
+        licenseType: 'ENTERPRISE',
+        popular: false,
+        badge: 'STUDIO & RENTAL',
+        description: 'Designed for lighting rental houses, studios, venues, and festival staging fleets.',
+        features: [
+          '10 grandMA3 Console seats across your fleet',
+          'Perpetual lifetime license with multi-desk sync',
+          'Full central license management portal',
+          'Dedicated 24/7 emergency touring phone support',
+          'Custom fixture profile & macro consultation',
+          'Multi-user invoice & company tax receipt',
+        ],
+        updatedAt: new Date().toISOString(),
+      },
+    ];
+
+    defaultPlans.forEach((p) => this.plans.set(p.id, p));
+
+    // 1. Seed Demo Admin Users
     const adminId = 'admin-user-001';
+    const adminSalt = generateSalt();
+    this.users.set(adminId, {
+      id: adminId,
+      email: 'admin@sspatchpro.com',
+      passwordHash: hashPassword('AdminPass2026!', adminSalt),
+      salt: adminSalt,
+      name: 'System Administrator',
+      company: 'SSPatch Pro Systems',
+      role: 'ADMIN',
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
+    });
+
+    const userOwnerId = 'admin-anshu-001';
+    const anshuSalt = generateSalt();
+    this.users.set(userOwnerId, {
+      id: userOwnerId,
+      email: 'anshuav2000@gmail.com',
+      passwordHash: hashPassword('AdminPass2026!', anshuSalt),
+      salt: anshuSalt,
+      name: 'Anshu (Administrator)',
+      company: 'SSPatch Pro Lead',
+      role: 'ADMIN',
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
+    });
+
     this.adminUsers.set(adminId, {
       id: adminId,
       email: 'admin@sspatchpro.com',
@@ -309,6 +449,36 @@ class DatabaseStore {
       name: 'System Administrator',
       role: 'SUPER_ADMIN',
       createdAt: new Date().toISOString(),
+    });
+
+    // 2. Seed Demo Customer User (owns the annual license)
+    const sarahId = 'user-sarah-001';
+    const sarahSalt = generateSalt();
+    this.users.set(sarahId, {
+      id: sarahId,
+      email: 'sarah@skynet-lighting.com',
+      passwordHash: hashPassword('Password123!', sarahSalt),
+      salt: sarahSalt,
+      name: 'Sarah Connor',
+      company: 'Skynet Lighting & FX',
+      role: 'USER',
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
+    });
+
+    // 3. Seed Demo Customer User (new programmer without license)
+    const alexId = 'user-alex-002';
+    const alexSalt = generateSalt();
+    this.users.set(alexId, {
+      id: alexId,
+      email: 'programmer@lighting.net',
+      passwordHash: hashPassword('Password123!', alexSalt),
+      salt: alexSalt,
+      name: 'Alex Rivera',
+      company: 'Freelance Programmer',
+      role: 'USER',
+      createdAt: new Date().toISOString(),
+      lastLoginAt: new Date().toISOString(),
     });
 
     // 2. Seed Test Licenses
@@ -332,13 +502,13 @@ class DatabaseStore {
         notes: 'Enterprise Studio Master Key',
       },
       {
-        key: 'SSP-TRIL-DEMO-2026-LIVE',
+        key: 'SSP-FEST-DEMO-2026-LIVE',
         name: 'Alex Rivera',
         email: 'alex.r@festivalstage.de',
-        type: 'TRIAL' as LicenseType,
+        type: 'ANNUAL' as LicenseType,
         max: 1,
-        days: 7,
-        notes: '7-Day Live Festival Trial',
+        days: 365,
+        notes: 'Annual Festival Stage License',
       },
       {
         key: 'SSP-EXPR-PAST-1002-OLD1',
@@ -533,6 +703,69 @@ class DatabaseStore {
 
   listEvents(limit = 100): LicenseEventRecord[] {
     return this.events.slice(0, limit);
+  }
+
+  // User Management
+  getUserById(id: string): UserRecord | undefined {
+    return this.users.get(id);
+  }
+
+  getUserByEmail(email: string): UserRecord | undefined {
+    const q = email.trim().toLowerCase();
+    for (const u of this.users.values()) {
+      if (u.email.toLowerCase() === q) return u;
+    }
+    return undefined;
+  }
+
+  saveUser(user: UserRecord): UserRecord {
+    this.users.set(user.id, user);
+    return user;
+  }
+
+  deleteUser(id: string): boolean {
+    return this.users.delete(id);
+  }
+
+  listUsers(): UserRecord[] {
+    return Array.from(this.users.values());
+  }
+
+  // Plan Management (Dynamic pricing & packages)
+  getPlan(id: string): PlanRecord | undefined {
+    return this.plans.get(id);
+  }
+
+  listPlans(): PlanRecord[] {
+    return Array.from(this.plans.values());
+  }
+
+  savePlan(plan: PlanRecord): PlanRecord {
+    plan.updatedAt = new Date().toISOString();
+    this.plans.set(plan.id, plan);
+    return plan;
+  }
+
+  deletePlan(id: string): boolean {
+    return this.plans.delete(id);
+  }
+
+  // System & Payment Gateway Settings
+  public settings = {
+    razorpayKeyId: process.env.RAZORPAY_KEY_ID || 'rzp_test_SSPatchPro2026',
+    razorpayKeySecret: process.env.RAZORPAY_KEY_SECRET || 'sspatch_pro_rzp_secret_key_mock_9921',
+    razorpayMode: (process.env.RAZORPAY_MODE as 'live' | 'test') || 'live',
+    currency: (process.env.DEFAULT_CURRENCY as 'USD' | 'INR') || 'USD',
+    offlineGracePeriodDays: 7,
+  };
+
+  getSettings() {
+    return { ...this.settings };
+  }
+
+  updateSettings(updates: Partial<typeof this.settings>) {
+    this.settings = { ...this.settings, ...updates };
+    return { ...this.settings };
   }
 }
 

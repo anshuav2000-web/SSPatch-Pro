@@ -1,20 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { License, Activation, LicenseEvent } from '../types/index.js';
+import { License, Activation, LicenseEvent, LicenseStatus } from '../types/index.js';
 import { api } from '../lib/api.js';
-import { X, ShieldAlert, Laptop, Activity, RotateCcw, Ban, CheckCircle, Clock, Calendar, Hash, Mail, User, Shield } from 'lucide-react';
+import { X, ShieldAlert, Laptop, Activity, RotateCcw, Ban, CheckCircle, Clock, Calendar, Hash, Mail, User, Shield, Edit2, Save } from 'lucide-react';
 
 interface LicenseDetailDrawerProps {
   license: License | null;
   onClose: () => void;
   onRefresh: () => void;
-  onOpenInSimulator?: (licenseKey: string) => void;
 }
 
 export const LicenseDetailDrawer: React.FC<LicenseDetailDrawerProps> = ({
   license,
   onClose,
   onRefresh,
-  onOpenInSimulator,
 }) => {
   const [activations, setActivations] = useState<Activation[]>([]);
   const [events, setEvents] = useState<LicenseEvent[]>([]);
@@ -22,9 +20,24 @@ export const LicenseDetailDrawer: React.FC<LicenseDetailDrawerProps> = ({
   const [activeTab, setActiveTab] = useState<'details' | 'devices' | 'history'>('details');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
 
+  // Edit state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editMaxActivations, setEditMaxActivations] = useState(1);
+  const [editNotes, setEditNotes] = useState('');
+  const [editStatus, setEditStatus] = useState<LicenseStatus>('ACTIVE');
+  const [savingEdit, setSavingEdit] = useState(false);
+
   useEffect(() => {
     if (license) {
       loadData(license.id);
+      setEditName(license.customerName);
+      setEditEmail(license.customerEmail);
+      setEditMaxActivations(license.maxActivations);
+      setEditNotes(license.notes || '');
+      setEditStatus(license.status);
+      setIsEditing(false);
     }
   }, [license]);
 
@@ -42,6 +55,29 @@ export const LicenseDetailDrawer: React.FC<LicenseDetailDrawerProps> = ({
   };
 
   if (!license) return null;
+
+  const handleSaveLicenseEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingEdit(true);
+    try {
+      const updated = await api.updateLicense(license.id, {
+        customerName: editName.trim(),
+        customerEmail: editEmail.trim(),
+        maxActivations: Number(editMaxActivations),
+        notes: editNotes.trim() || undefined,
+        status: editStatus,
+      });
+      setActionMessage('License details updated successfully!');
+      setIsEditing(false);
+      onRefresh();
+      loadData(license.id);
+      setTimeout(() => setActionMessage(null), 3000);
+    } catch (err: any) {
+      alert(err.message || 'Failed to update license');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   const handleResetDevices = async () => {
     if (!confirm('Are you sure you want to reset all device activations for this license? All active consoles will need to re-authenticate.')) return;
@@ -204,18 +240,106 @@ export const LicenseDetailDrawer: React.FC<LicenseDetailDrawerProps> = ({
                 </div>
               )}
 
+              {/* Edit License Form or View */}
+              {isEditing ? (
+                <form onSubmit={handleSaveLicenseEdit} className="p-4 bg-slate-950 rounded-xl border border-amber-500/40 space-y-3 text-xs">
+                  <div className="font-bold text-amber-400 flex items-center space-x-1.5 pb-2 border-b border-slate-800">
+                    <Edit2 className="w-4 h-4" />
+                    <span>Edit License Parameters</span>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Customer / Organization Name</label>
+                    <input
+                      type="text"
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Customer Email</label>
+                    <input
+                      type="email"
+                      required
+                      value={editEmail}
+                      onChange={(e) => setEditEmail(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-white"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">Max Seats (Consoles)</label>
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        required
+                        value={editMaxActivations}
+                        onChange={(e) => setEditMaxActivations(Number(e.target.value))}
+                        className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-slate-300 font-semibold mb-1">License Status</label>
+                      <select
+                        value={editStatus}
+                        onChange={(e) => setEditStatus(e.target.value as LicenseStatus)}
+                        className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-white"
+                      >
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="SUSPENDED">SUSPENDED</option>
+                        <option value="REVOKED">REVOKED</option>
+                        <option value="EXPIRED">EXPIRED</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-slate-300 font-semibold mb-1">Admin Notes</label>
+                    <textarea
+                      rows={2}
+                      value={editNotes}
+                      onChange={(e) => setEditNotes(e.target.value)}
+                      className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-white"
+                      placeholder="Add order notes or desk assignment info..."
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-end space-x-2 pt-2 border-t border-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setIsEditing(false)}
+                      className="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 hover:bg-slate-700"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingEdit}
+                      className="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold flex items-center space-x-1"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{savingEdit ? 'Saving...' : 'Save Updates'}</span>
+                    </button>
+                  </div>
+                </form>
+              ) : null}
+
               {/* Controls */}
               <div className="pt-4 border-t border-slate-800 space-y-2">
                 <div className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Management Actions</div>
                 <div className="flex flex-wrap gap-2">
-                  {onOpenInSimulator && license._rawKey && (
-                    <button
-                      onClick={() => onOpenInSimulator(license._rawKey!)}
-                      className="px-3 py-2 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold rounded-lg text-xs transition"
-                    >
-                      Test in Simulator
-                    </button>
-                  )}
+                  <button
+                    onClick={() => setIsEditing(!isEditing)}
+                    className="px-3 py-2 bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-semibold rounded-lg text-xs transition border border-amber-500/40 flex items-center space-x-1.5"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>{isEditing ? 'Close Editor' : 'Edit License Details'}</span>
+                  </button>
 
                   <button
                     onClick={handleResetDevices}

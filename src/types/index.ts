@@ -69,3 +69,49 @@ export interface DashboardStats {
   totalActivations: number;
   totalEvents: number;
 }
+
+export interface Plan {
+  id: string;
+  name: string;
+  price: number;
+  inrPrice?: number;
+  currency: string;
+  billing: string;
+  duration: string;
+  maxActivations: number;
+  licenseType: LicenseType;
+  popular?: boolean;
+  badge?: string;
+  description: string;
+  features: string[];
+  updatedAt?: string;
+}
+
+export interface UserAccount {
+  id: string;
+  email: string;
+  name: string;
+  company?: string;
+  role: 'USER' | 'ADMIN';
+  createdAt: string;
+  lastLoginAt: string;
+  licensesCount: number;
+  activeLicensesCount: number;
+  licenses: License[];
+}
+
+export interface PluginFileMeta {
+  fileName: string;
+  label: string;
+  mime: string;
+  exists: boolean;
+  size: number;
+  sizeKb: string;
+  lineCount: number;
+  sha256: string;
+  modifiedAt: string | null;
+}
+
+export interface PluginFileDetail extends PluginFileMeta {
+  content: string;
+}

@@ -18,7 +18,7 @@ export const DashboardStats: React.FC<DashboardStatsProps> = ({ stats, onFilterS
       icon: Key,
       color: 'from-blue-500/20 to-blue-600/10 border-blue-500/30 text-blue-400',
       actionStatus: 'ALL',
-      subtitle: `${stats.perpetualLicenses} Perpetual, ${stats.trialLicenses} Trials`,
+      subtitle: `${stats.perpetualLicenses} Perpetual, ${Math.max(0, stats.totalLicenses - stats.perpetualLicenses)} Subscriptions`,
     },
     {
       id: 'active',

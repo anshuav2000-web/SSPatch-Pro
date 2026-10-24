@@ -8,14 +8,12 @@ interface CreateLicenseModalProps {
   isOpen: boolean;
   onClose: () => void;
   onLicenseCreated: () => void;
-  onOpenInSimulator?: (licenseKey: string) => void;
 }
 
 export const CreateLicenseModal: React.FC<CreateLicenseModalProps> = ({
   isOpen,
   onClose,
   onLicenseCreated,
-  onOpenInSimulator,
 }) => {
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -33,10 +31,6 @@ export const CreateLicenseModal: React.FC<CreateLicenseModalProps> = ({
   const handleTypeChange = (type: LicenseType) => {
     setLicenseType(type);
     switch (type) {
-      case 'TRIAL':
-        setMaxActivations(1);
-        setDurationDays(7);
-        break;
       case 'MONTHLY':
         setMaxActivations(2);
         setDurationDays(30);
@@ -55,7 +49,9 @@ export const CreateLicenseModal: React.FC<CreateLicenseModalProps> = ({
         break;
       case 'ENTERPRISE':
         setMaxActivations(10);
-        setDurationDays(365);
+        setDurationDays('');
+        break;
+      default:
         break;
     }
   };
@@ -200,21 +196,6 @@ Support: support@sspatchpro.com
                 <Download className="w-4 h-4 text-amber-400" />
                 <span>Download Details TXT</span>
               </button>
-
-              {onOpenInSimulator && (
-                <button
-                  onClick={() => {
-                    const key = createdResult.rawKey;
-                    handleResetModal();
-                    onOpenInSimulator(key);
-                  }}
-                  id="btn-test-in-simulator"
-                  className="flex items-center space-x-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-bold rounded-lg text-xs transition shadow-md shadow-orange-500/20"
-                >
-                  <span>Test in MA3 Simulator</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              )}
             </div>
 
             <p className="text-xs text-slate-500 pt-2 border-t border-slate-800">
@@ -271,8 +252,8 @@ Support: support@sspatchpro.com
             {/* License Type Selector */}
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">License Tier / Type</label>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-                {(['ANNUAL', 'PERPETUAL', 'MONTHLY', 'TRIAL', 'STUDIO', 'ENTERPRISE'] as LicenseType[]).map((t) => (
+              <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+                {(['ANNUAL', 'PERPETUAL', 'MONTHLY', 'STUDIO', 'ENTERPRISE'] as LicenseType[]).map((t) => (
                   <button
                     type="button"
                     key={t}
